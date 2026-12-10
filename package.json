@@ -1,0 +1,52 @@
+{
+  "name": "dom-press",
+  "version": "0.1.0",
+  "description": "Declarative DOM powered by RxJS, with optional styles and translations.",
+  "license": "MIT",
+  "author": "Denys Gerasymenko",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles": {
+      "types": "./dist/styles/index.d.ts",
+      "import": "./dist/styles/index.js"
+    },
+    "./translations": {
+      "types": "./dist/translations/index.d.ts",
+      "import": "./dist/translations/index.js"
+    }
+  },
+  "scripts": {
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "eslint . --fix --fix-type layout,suggestion",
+    "prepack": "npm run lint && npm run build"
+  },
+  "dependencies": {
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^26.6.5",
+    "eslint": "^10.11.0",
+    "eslint-plugin-no-relative-import-paths": "^1.7.3",
+    "globals": "^16.5.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.70.1",
+    "vite": "^6.1.0",
+    "vite-plugin-dts": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
