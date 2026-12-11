@@ -5,7 +5,7 @@ Declarative DOM powered by RxJS. Build elements, reactive text, keyed lists, con
 ## Installation
 
 ```sh
-npm install dom-press
+npm install @lupupa/dom-press
 ```
 
 RxJS is installed automatically as a dependency.
@@ -13,9 +13,9 @@ RxJS is installed automatically as a dependency.
 ## Entry points
 
 ```ts
-import { div, text, mount } from 'dom-press'
-import { css, defineVars } from 'dom-press/styles'
-import { createTranslations } from 'dom-press/translations'
+import { div, text, mount } from '@lupupa/dom-press'
+import { css, defineVars } from '@lupupa/dom-press/styles'
+import { createTranslations } from '@lupupa/dom-press/translations'
 ```
 
 The root entry provides the DOM API. Styles and translations are optional modules with separate entry points. The package provides ES modules and TypeScript declarations for browser applications.
@@ -23,7 +23,7 @@ The root entry provides the DOM API. Styles and translations are optional module
 ## Usage
 
 ```ts
-import { div, text, mount } from 'dom-press'
+import { div, text, mount } from '@lupupa/dom-press'
 
 const app = mount(document.body, div(text('Hello from DOM Press')))
 
