@@ -1,7 +1,22 @@
 {
   "name": "dom-press",
   "version": "0.1.0",
-  "description": "Declarative DOM powered by RxJS, with optional styles and translations.",
+  "description": "Reactive DOM library for TypeScript, powered by RxJS. Build interfaces without JSX or a virtual DOM.",
+  "keywords": [
+    "dom",
+    "rxjs",
+    "typescript",
+    "reactive",
+    "ui"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lupupa-stack/dom-press.git"
+  },
+  "homepage": "https://github.com/lupupa-stack/dom-press#readme",
+  "bugs": {
+    "url": "https://github.com/lupupa-stack/dom-press/issues"
+  },
   "license": "MIT",
   "author": "Denys Gerasymenko",
   "type": "module",
