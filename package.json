@@ -37,6 +37,10 @@
     "./translations": {
       "types": "./dist/translations/index.d.ts",
       "import": "./dist/translations/index.js"
+    },
+    "./keys": {
+      "types": "./dist/keys/index.d.ts",
+      "import": "./dist/keys/index.js"
     }
   },
   "scripts": {
@@ -44,7 +48,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "eslint . --fix --fix-type layout,suggestion",
-    "prepack": "npm run lint && npm run build"
+    "prepack": "npm run lint && npm run build",
+    "test:keys-browser": "node tests/keys-browser.mjs"
   },
   "dependencies": {
     "rxjs": "^7.8.2"
@@ -56,6 +61,7 @@
     "eslint": "^10.11.0",
     "eslint-plugin-no-relative-import-paths": "^1.7.3",
     "globals": "^16.5.0",
+    "playwright": "^1.66.0",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.70.1",
     "vite": "^6.1.0",

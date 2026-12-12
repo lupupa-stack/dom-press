@@ -14,11 +14,12 @@ RxJS is installed automatically as a dependency.
 
 ```ts
 import { div, text, mount } from '@lupupa/dom-press'
+import { keys } from '@lupupa/dom-press/keys'
 import { css, defineVars } from '@lupupa/dom-press/styles'
 import { createTranslations } from '@lupupa/dom-press/translations'
 ```
 
-The root entry provides the DOM API. Styles and translations are optional modules with separate entry points. The package provides ES modules and TypeScript declarations for browser applications.
+The root entry provides the DOM API. Keyboard bindings, styles, and translations are optional modules with separate entry points. The package provides ES modules and TypeScript declarations for browser applications.
 
 ## Usage
 
@@ -31,6 +32,78 @@ const app = mount(document.body, div(text('Hello from DOM Press')))
 app.unmount()
 ```
 
+## Keyboard bindings
+
+`keys(pattern, callback, options?)` attaches to its parent without creating HTML.
+Set focus and `tabIndex` explicitly. The callback receives the original
+`KeyboardEvent`; callbacks without arguments also work.
+
+```ts
+import { div, prop } from '@lupupa/dom-press'
+import { keys } from '@lupupa/dom-press/keys'
+import type { Key, Code, KeysPattern, KeysOptions } from '@lupupa/dom-press/keys'
+
+const shortcuts = div(
+  prop('tabIndex', 0),
+  keys({ key: 'ArrowDown' }, (event: KeyboardEvent) => {
+    console.log(event.key, event.code, event.shiftKey)
+  }, { repeat: true }),
+  keys({ code: 'KeyS', mod: true }, () => console.log('Save')),
+  keys([{ key: 'Enter' }, { key: ' ' }], () => console.log('Activate')),
+  keys({ held: ['KeyQ', 'KeyW'], shift: true }, () => console.log('Chord')),
+  keys({ sequence: [{ key: 'g' }, { key: 'g' }], timeout: 800 }, () => console.log('Go')),
+)
+```
+
+- `key` matches the exact, case-sensitive `KeyboardEvent.key`, including `' '`
+  for space. `Key` suggests the standard named values and accepts arbitrary
+  strings for every keyboard layout. This also means misspelled key names cannot
+  be rejected by TypeScript. `code` uses the closed standard `Code` union and
+  matches physical positions such as `KeyA` or `Space`.
+- A simple pattern contains exactly one of `key` and `code`. Modifiers `ctrl`,
+  `alt`, `shift`, `meta` accept booleans: omitted means unrestricted, `true`
+  requires pressed, `false` requires released. `{ key: 'Enter' }` also matches
+  Shift+Enter; use `shift: false` to separate them. `mod` checks Meta on Apple
+  platforms and Ctrl elsewhere, using the mounted element's window. It cannot
+  be combined with `ctrl` or `meta`. There are no string aliases such as `Ctrl+a`.
+- A readonly array means alternatives (OR); matching several alternatives calls
+  the callback once. Patterns and static options are copied when creating the node.
+- `held` requires exactly the listed ordinary physical codes, in any order.
+  Extra ordinary keys block matching; modifiers belong in separate fields and
+  may be pressed last. The final keydown triggers once until the chord is
+  released and completed again. Only observed presses are tracked.
+- `sequence` accepts simple steps. `timeout` is the maximum gap between steps
+  (default 1000 ms), a finite nonnegative number. Modifier presses do not reset
+  progress; key repeats do not advance it. Wrong presses preserve matching
+  suffixes, including overlaps after completion. Repeated steps require release.
+
+Options default to `{ enabled: true, preventDefault: true,
+stopPropagation: false, repeat: false, allowInEditable: false }`.
+Only `enabled` accepts an RxJS observable. Until its first value it is disabled;
+disabling clears progress and tracked presses, and reenabling starts fresh.
+`repeat` applies only to simple patterns. `preventDefault` and `stopPropagation`
+apply to matched simple patterns, every accepted sequence step, and the completing
+keydown of a held chord. An unfinished sequence prefix can therefore suppress a
+browser action.
+
+Events bubble from descendants, excluding input, textarea, select and
+contenteditable regions unless `allowInEditable` is true. Editable events and IME
+input clear unfinished state. Already prevented events are ignored, giving nested
+bindings priority. Independent `keys` nodes on the same element run in listener
+registration order: with `preventDefault: true`, an earlier match prevents later
+bindings from handling that event. With suppression disabled, overlapping bindings
+may both fire. Prefer nonoverlapping bindings.
+
+Leaving the parent focus region, window blur, a hidden document, disabling and
+unmounting reset state. Moving focus between descendants preserves it. Every mount
+has independent state; listeners, observable subscriptions and RxJS timeouts are
+released on unmount. Callback exceptions use the same boundary/`onError` reporting
+as `on`; returned promises are not awaited or given separate rejection handling.
+Invalid patterns throw immediately at creation, before mounting.
+
+The named values follow the W3C [key](https://www.w3.org/TR/uievents-key/)
+and [code](https://www.w3.org/TR/uievents-code/) tables.
+
 ## Development
 
 ```sh
@@ -38,6 +111,8 @@ npm ci
 npm run lint
 npm run typecheck
 npm run build
+npx playwright install chromium
+npm run test:keys-browser
 npm pack --dry-run
 ```
 

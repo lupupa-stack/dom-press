@@ -12,6 +12,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve('./src/index.ts'),
+        'keys/index': resolve('./src/keys/index.ts'),
         'styles/index': resolve('./src/styles/index.ts'),
         'translations/index': resolve('./src/translations/index.ts'),
       },
