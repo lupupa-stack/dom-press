@@ -1,6 +1,6 @@
 {
   "name": "@lupupa/dom-press",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Reactive DOM library for TypeScript, powered by RxJS. Build interfaces without JSX or a virtual DOM.",
   "keywords": [
     "dom",
