@@ -25,3 +25,25 @@ keys({ sequence: [{ held: ['KeyA'] }] }, () => {})
 keys({ sequence: [{ key: 'a' }], shift: true }, () => {})
 // @ts-expect-error Only enabled is reactive.
 keys({ key: 'a' }, () => {}, { repeat: { subscribe() {} } })
+
+keys([
+  { key: 'ArrowDown', callback: (event) => event.preventDefault() },
+  {
+    code: 'KeyS',
+    mod: true,
+    callback: (event) => {
+      const typed: KeyboardEvent = event
+      typed.preventDefault()
+    },
+  },
+  { held: ['KeyQ', 'KeyW'], callback: () => {} },
+  { sequence: [{ key: 'g' }, { key: 'g' }], callback: () => {} },
+], { repeat: true })
+// @ts-expect-error Individual callbacks are required.
+keys([{ key: 'a' }])
+// @ts-expect-error Individual patterns retain exclusive fields.
+keys([{ key: 'a', code: 'KeyA', callback: () => {} }])
+// @ts-expect-error Individual mod conflicts with ctrl.
+keys([{ code: 'KeyS', mod: true, ctrl: false, callback: () => {} }])
+// @ts-expect-error Nested sequences remain invalid.
+keys([{ sequence: [{ held: ['KeyA'] }], callback: () => {} }])

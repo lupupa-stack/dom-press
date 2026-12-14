@@ -33,6 +33,37 @@ const children = (
     if (!scope.closed) (typeof item === 'function' ? item : text(item))(parent, before, scope, report)
   })
 
+/** Owns one independently created value per mount, without adding a DOM wrapper. */
+export const resource = <T>({ create, dispose }: ResourceOptions<T>) =>
+  (build: (context: ResourceContext<T>) => Child): Node => (parent, before, scope, report) => {
+    if (scope.closed) return
+    const owner = new Subscription()
+    const effects = new Subscription()
+    const safely = (action: () => void) => {
+      try {
+        action()
+      } catch (error) {
+        report(error)
+      }
+    }
+
+    owner.add(() => safely(() => effects.unsubscribe()))
+    scope.add(owner)
+    try {
+      const value = create()
+      try {
+        if (!owner.closed) children([build({ value })], parent, before, effects, report)
+      } finally {
+        // Register after building: a reentrant close must finish child effects before disposal.
+        // Subscription.add also runs immediately when creation/building already closed the owner.
+        owner.add(() => safely(() => dispose(value)))
+      }
+    } catch (error) {
+      safely(() => owner.unsubscribe())
+      report(error)
+    }
+  }
+
 /** Joins all parts into one text node; updates when any observable part changes. */
 export const text = (...parts: Value<string>[]): Node => (parent, before, scope, report) => {
   const node = parent.ownerDocument.createTextNode('')
@@ -565,4 +596,13 @@ export type Child = Node | string | Observable<string>
 /** A rendering backend supplies lifecycle only; HTML has no graphics dependency. */
 export interface CanvasSource {
   connect(canvas: HTMLCanvasElement, report: (error: unknown) => void): () => void
+}
+
+export interface ResourceOptions<T> {
+  readonly create: () => T
+  readonly dispose: (value: T) => void
+}
+
+export interface ResourceContext<T> {
+  readonly value: T
 }

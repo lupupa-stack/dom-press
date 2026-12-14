@@ -56,6 +56,99 @@ try {
         },
       }
     }
+    const calls = []
+    const enabledBindings = new Subject()
+    const bindings = setup(null, {}, undefined, keys([
+      { key: 'a', callback: (event) => calls.push(event.key) },
+      { code: 'KeyA', callback: () => calls.push('code') },
+      { sequence: [{ key: 'a' }, { key: 'b' }], callback: () => calls.push('sequence') },
+      { held: ['KeyQ', 'KeyW'], callback: () => calls.push('held') },
+      { code: 'KeyS', mod: true, callback: () => calls.push('save') },
+    ], { enabled: enabledBindings, repeat: true }))
+    enabledBindings.next(true)
+    bindings.tap('a', 'KeyA')
+    bindings.tap('b', 'KeyB')
+    check(calls.join() === 'a,code,sequence', 'individual callbacks in order with independent sequence')
+    bindings.send('q', 'KeyQ')
+    bindings.send('w', 'KeyW')
+    check(calls.at(-1) === 'held', 'individual held callback')
+    bindings.element.dispatchEvent(new FocusEvent('focusout'))
+    bindings.send('a', 'KeyA')
+    bindings.send('a', 'KeyA', { repeat: true })
+    check(calls.slice(-4).join() === 'a,code,a,code', 'individual simple repeat')
+    const bindingMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+    bindings.tap('s', 'KeyS', { metaKey: bindingMac, ctrlKey: !bindingMac })
+    check(calls.at(-1) === 'save', 'individual platform modifier')
+    enabledBindings.next(false)
+    const beforeDisabled = calls.length
+    bindings.tap('a', 'KeyA')
+    check(calls.length === beforeDisabled, 'individual disabled')
+    bindings.scope.unsubscribe()
+    check(enabledBindings.observers.length === 0, 'individual enabled cleanup')
+    const independentCalls = []
+    const independent = setup(null, {}, undefined, keys([
+      { sequence: [{ key: 'a' }, { key: 'b' }], callback: () => independentCalls.push('ab') },
+      { sequence: [{ key: 'b' }], callback: () => independentCalls.push('b') },
+      { held: ['KeyQ', 'KeyW'], callback: () => independentCalls.push('qw') },
+      { held: ['KeyW', 'KeyQ'], callback: () => independentCalls.push('wq') },
+    ]))
+    independent.tap('a', 'KeyA')
+    independent.tap('b', 'KeyB')
+    independent.send('q', 'KeyQ')
+    independent.send('w', 'KeyW')
+    check(independentCalls.join() === 'ab,b,qw,wq', 'overlapping sequences and chords each fire once in order')
+    independent.element.dispatchEvent(new FocusEvent('focusout'))
+    independent.tap('a', 'KeyA')
+    independent.element.dispatchEvent(new CompositionEvent('compositionstart'))
+    independent.element.dispatchEvent(new CompositionEvent('compositionend'))
+    independent.tap('b', 'KeyB')
+    check(
+      independentCalls.slice(-1).join() === 'b' && independentCalls.length === 5,
+      'individual composition resets sequence progress',
+    )
+    independent.tap('a', 'KeyA')
+    independent.element.dispatchEvent(new FocusEvent('focusout'))
+    independent.tap('b', 'KeyB')
+    check(independentCalls.length === 6, 'individual focusout resets sequence progress')
+    let closing
+    const closingCalls = []
+    closing = setup(null, {}, undefined, keys([
+      {
+        key: 'x',
+        callback: () => {
+          closingCalls.push(1)
+          closing.scope.unsubscribe()
+        },
+      },
+      { key: 'x', callback: () => closingCalls.push(2) },
+    ]))
+    closing.tap('x', 'KeyX')
+    check(closingCalls.join() === '1', 'scope closure stops remaining callbacks')
+    const failingCalls = []
+    const failing = setup(null, {}, undefined, keys([
+      {
+        key: 'x',
+        callback: () => {
+          throw new Error('individual')
+        },
+      },
+      { key: 'x', callback: () => failingCalls.push(2) },
+    ]))
+    failing.tap('x', 'KeyX')
+    check(
+      failing.errors[0]?.message === 'individual' && failingCalls.length === 1,
+      'callback errors reported and remaining handlers continue with open scope',
+    )
+    const mutableBindings = [{ key: 'z', callback: () => calls.push('snapshot') }]
+    const mutableOptions = { repeat: true }
+    const snapshotted = keys(mutableBindings, mutableOptions)
+    mutableBindings[0].key = 'x'
+    mutableBindings[0].callback = () => calls.push('mutated')
+    mutableOptions.repeat = false
+    const snapshot = setup(null, {}, undefined, snapshotted)
+    snapshot.send('z', 'KeyZ')
+    snapshot.send('z', 'KeyZ', { repeat: true })
+    check(calls.slice(-2).join() === 'snapshot,snapshot', 'individual patterns callbacks and options snapshotted')
     const basic = setup([{ key: 'Enter' }, { key: 'Enter', shift: true }])
     check(
       basic.tap('Enter', 'Enter', { shiftKey: true }).defaultPrevented && basic.calls === 1,

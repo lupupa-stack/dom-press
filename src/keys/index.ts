@@ -75,22 +75,36 @@ const fresh = (count: number): State => ({
   progress: Array.from({ length: count }, () => []),
   held: [],
   accepted: false,
-  hit: false,
+  hits: [],
 })
 
 /** Local keyboard bindings. Patterns and options are snapshotted at creation. */
-export const keys = (
-  pattern: KeysPattern,
-  callback: (event: KeyboardEvent) => void,
-  options: KeysOptions = {},
-): Node => {
-  const patterns = (Array.isArray(pattern) ? pattern : [pattern]).map((p) => validate(p))
-  if (!patterns.length) throw new Error('keys: alternatives must be nonempty')
+export function keys(pattern: KeysPattern, callback: (event: KeyboardEvent) => void, options?: KeysOptions): Node
+
+export function keys(bindings: readonly KeyBinding[], options?: KeysOptions): Node
+
+export function keys(
+  pattern: KeysPattern | readonly KeyBinding[],
+  callbackOrOptions: ((event: KeyboardEvent) => void) | KeysOptions = {},
+  legacyOptions: KeysOptions = {},
+): Node {
+  const shared = typeof callbackOrOptions === 'function' ? callbackOrOptions : undefined
+  const options = shared ? legacyOptions : callbackOrOptions as KeysOptions
+  const bindings = (Array.isArray(pattern) ? pattern : [pattern]).map((p) => {
+    if (shared) return { pattern: validate(p), callback: shared }
+    const { callback, ...binding } = p as KeyBinding
+    if (typeof callback !== 'function') throw new Error('keys: callback must be a function')
+
+    return { pattern: validate(binding), callback }
+  })
+  if (!bindings.length) throw new Error('keys: alternatives must be nonempty')
+  const patterns = bindings.map((binding) => binding.pattern)
   const {
     enabled = true, preventDefault = true, stopPropagation = false, repeat = false, allowInEditable = false,
   } = options
 
   return (parent, _before, scope, report) => {
+    if (scope.closed) return
     const document = parent.ownerDocument
     const window = document.defaultView
     const mac = /Mac|iPhone|iPad|iPod/.test(window?.navigator.platform ?? '')
@@ -132,7 +146,7 @@ export const keys = (
                 (prefix) => now - prefix.time <= (patterns[index].timeout ?? 1000),
               )),
               accepted: false,
-              hit: false,
+              hits: [],
             }
           }
 
@@ -153,7 +167,7 @@ export const keys = (
           if (e.type === 'keyup') down.delete(id)
           else down.add(id)
           const ordinaryDown = [...down].filter((code) => !isModifierCode(code))
-          let hit = false
+          const hits: number[] = []
           let accepted = false
           const held: boolean[] = []
           const now = Date.now()
@@ -162,7 +176,10 @@ export const keys = (
               const complete = p.held.length === ordinaryDown.length
                 && p.held.every((code) => down.has(code)) && matchesModifiers(p, e, mac)
               held[index] = complete
-              if (e.type === 'keydown' && !repeated && complete && !state.held[index]) hit = accepted = true
+              if (e.type === 'keydown' && !repeated && complete && !state.held[index]) {
+                hits.push(index)
+                accepted = true
+              }
 
               return []
             }
@@ -175,18 +192,21 @@ export const keys = (
                 .filter((prefix) => matches(p.sequence[prefix.length], e, mac))
                 .map((prefix) => ({ length: prefix.length + 1, time: now }))
               if (next.length) accepted = true
-              if (next.some((prefix) => prefix.length === p.sequence.length)) hit = true
+              if (next.some((prefix) => prefix.length === p.sequence.length)) hits.push(index)
               if (!next.length && !ordinary) return prior
 
               return next.filter((prefix) => prefix.length < p.sequence.length)
             }
 
-            if (e.type === 'keydown' && (!repeated || repeat) && matches(p, e, mac)) hit = accepted = true
+            if (e.type === 'keydown' && (!repeated || repeat) && matches(p, e, mac)) {
+              hits.push(index)
+              accepted = true
+            }
 
             return []
           })
 
-          return { down, held, progress, hit, accepted, event: e }
+          return { down, held, progress, hits, accepted, event: e }
         }, fresh(patterns.length)))
       }),
     ).subscribe({
@@ -194,9 +214,13 @@ export const keys = (
         if (!state.accepted || !state.event) return
         if (preventDefault) state.event.preventDefault()
         if (stopPropagation) state.event.stopPropagation()
-        if (state.hit) {
+        const handlers = shared
+          ? (state.hits.length ? [shared] : [])
+          : state.hits.map((index) => bindings[index].callback)
+        for (const handler of handlers) {
+          if (scope.closed) break
           try {
-            callback(state.event)
+            handler(state.event)
           } catch (error) {
             report(error)
           }
@@ -255,6 +279,10 @@ export type SequencePattern = {
 
 type Binding = SimplePattern | HeldPattern | SequencePattern
 
+export type KeyBinding = Binding & {
+  readonly callback: (event: KeyboardEvent) => void
+}
+
 export type KeysPattern = Binding | readonly Binding[]
 
 export interface KeysOptions {
@@ -275,7 +303,7 @@ type State = {
   progress: Prefix[][]
   held: boolean[]
   accepted: boolean
-  hit: boolean
+  hits: number[]
   composing?: boolean
   event?: KeyboardEvent
 }

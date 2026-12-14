@@ -104,6 +104,71 @@ Invalid patterns throw immediately at creation, before mounting.
 The named values follow the W3C [key](https://www.w3.org/TR/uievents-key/)
 and [code](https://www.w3.org/TR/uievents-code/) tables.
 
+## Owned resources
+
+`resource({ create, dispose })(build)` owns a value for each mount. Creation and
+building are lazy; repeated mounts receive independent values. It adds no HTML
+wrapper. The builder receives `{ value }`, with the type inferred from `create`.
+
+A list can keep ownership, reactive reads, and actions separate (the `db`, `lists`
+and `navigationService` below are application services):
+
+```ts
+import { map } from 'rxjs'
+import { resource, div, each, text } from '@lupupa/dom-press'
+import { keys } from '@lupupa/dom-press/keys'
+
+const list = resource({
+  create: () => db.entities.list.create(),
+  dispose: (id) => db.entities.list.delete(id),
+})
+
+const view = list(({ value: id }) => div(
+  each(lists.items(id), {
+    key: (item) => item.id,
+    render: (item$) => text(item$.pipe(map((item) => item.title))),
+  }),
+  keys([
+    { key: 'ArrowDown', callback: () => navigationService.next(id) },
+    { key: 'ArrowUp', callback: () => navigationService.previous(id) },
+    { code: 'KeyS', mod: true, callback: () => lists.save(id) },
+  ], { repeat: true }),
+))
+```
+
+`lists.items(id)` returns an
+Observable of rows; `each` and `text` own their subscriptions. Removing a conditional
+branch unsubscribes those children before deleting the list. Showing it again
+creates a new list. `resource` itself neither observes data nor tracks external deletion.
+
+Resources can be any value, independent of a database:
+
+```ts
+const channel = resource({
+  create: () => new BroadcastChannel('updates'),
+  dispose: (value) => value.close(),
+})
+const view = channel(({ value }) => button(
+  'Send',
+  on('click', () => value.postMessage('refresh')),
+))
+```
+
+Import `button` and `on` from `@lupupa/dom-press` for this example. Cleanup is
+idempotent, including synchronous closure during creation or building. A failed
+creation has nothing to dispose; successful creation always registers disposal.
+Builder, child rendering and cleanup errors use the existing boundary/`onError`
+reporting mechanism; a cleanup failure does not skip disposal.
+
+`keys(bindings, options?)` accepts an array of `KeyBinding` objects, each an existing
+single pattern plus a required `callback(event: KeyboardEvent)`. All matching
+callbacks run once in declaration order; closing the scope stops the remaining
+callbacks for that event. A reported callback error allows later callbacks while
+the scope stays open. Options and patterns are copied at construction, including
+nested sequence steps and held codes. Defaults, reset rules and filtering match
+`keys(pattern, callback, options?)`; the original array form still means OR and
+calls its shared callback once per event.
+
 ## Development
 
 ```sh
@@ -112,7 +177,7 @@ npm run lint
 npm run typecheck
 npm run build
 npx playwright install chromium
-npm run test:keys-browser
+npm run test:browser
 npm pack --dry-run
 ```
 

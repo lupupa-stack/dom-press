@@ -1,6 +1,6 @@
 {
   "name": "@lupupa/dom-press",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Reactive DOM library for TypeScript, powered by RxJS. Build interfaces without JSX or a virtual DOM.",
   "keywords": [
     "dom",
@@ -49,7 +49,9 @@
     "lint": "eslint .",
     "format": "eslint . --fix --fix-type layout,suggestion",
     "prepack": "npm run lint && npm run build",
-    "test:keys-browser": "node tests/keys-browser.mjs"
+    "test:keys-browser": "node tests/keys-browser.mjs",
+    "test:resource-browser": "node tests/resource-browser.mjs",
+    "test:browser": "npm run test:keys-browser && npm run test:resource-browser"
   },
   "dependencies": {
     "rxjs": "^7.8.2"
